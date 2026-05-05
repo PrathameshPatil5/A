@@ -1,0 +1,631 @@
+#include <iostream>
+#include <vector>
+#include <queue>
+#include <omp.h>
+
+using namespace std;
+
+// Add edge (undirected graph)
+void addEdge(vector<vector<int>>& graph, int u, int v) {
+    graph[u].push_back(v);
+    graph[v].push_back(u);
+}
+
+// Parallel BFS
+void parallelBFS(vector<vector<int>>& graph, int start) {
+    int n = graph.size();
+    vector<bool> visited(n, false);
+
+    queue<int> q;
+    q.push(start);
+    visited[start] = true;
+
+    cout << "BFS Traversal: ";
+
+    while (!q.empty()) {
+        int size = q.size();
+
+        vector<int> currentLevel;
+
+        // Process current level
+        for (int i = 0; i < size; i++) {
+            int node = q.front();
+            q.pop();
+            cout << node << " ";
+
+            currentLevel.push_back(node);
+        }
+
+        // Parallel processing of neighbors
+        #pragma omp parallel for
+        for (int i = 0; i < currentLevel.size(); i++) {
+            int node = currentLevel[i];
+
+            for (int neighbor : graph[node]) {
+                if (!visited[neighbor]) {
+                    #pragma omp critical
+                    {
+                        if (!visited[neighbor]) {
+                            visited[neighbor] = true;
+                            q.push(neighbor);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    cout << endl;
+}
+
+// Main
+int main() {
+    int n = 6; // number of nodes
+    vector<vector<int>> graph(n);
+
+    addEdge(graph, 0, 1);
+    addEdge(graph, 0, 2);
+    addEdge(graph, 1, 3);
+    addEdge(graph, 1, 4);
+    addEdge(graph, 2, 5);
+
+    double start = omp_get_wtime();
+    parallelBFS(graph, 0);
+    double end = omp_get_wtime();
+
+    cout << "Time taken: " << (end - start) << " seconds\n";
+
+    return 0;
+}
+
+// Compile with: g++ -fopenmp hpc2_bubble_sort.cpp
+// Run with: ./a.out or ./a.exe
+
+/*Code Explanation (Line by Line)
+Header Files
+#include <iostream>
+What it does:
+
+Includes the input/output stream library.
+
+Why used:
+
+Needed for:
+
+cout → print output
+endl → move to next line
+Term:
+iostream = standard C++ library for input/output
+#include <vector>
+What it does:
+
+Includes the vector container.
+
+Why used:
+
+Used to create:
+
+dynamic arrays
+adjacency list for graph
+Term:
+vector = dynamic array (size can grow/shrink automatically)
+
+Example:
+
+vector<int> arr;
+
+This stores integers dynamically.
+
+#include <queue>
+What it does:
+
+Includes the queue container.
+
+Why used:
+
+BFS uses a queue because BFS follows FIFO order.
+
+Term:
+queue = First In First Out (FIFO)
+
+Example:
+
+first inserted → first removed
+
+Just like a line of people.
+
+#include <omp.h>
+What it does:
+
+Includes OpenMP library.
+
+Why used:
+
+Needed for:
+
+parallel execution
+OpenMP directives
+timing (omp_get_wtime())
+Term:
+OpenMP = API for parallel programming in C/C++
+
+It helps run parts of code using multiple CPU threads.
+
+Namespace
+using namespace std;
+What it does:
+
+Allows using standard library names directly.
+
+Why used:
+
+Instead of writing:
+
+std::cout
+std::vector
+std::queue
+
+You can write:
+
+cout
+vector
+queue
+Term:
+namespace std = standard C++ namespace
+Add Edge Function
+void addEdge(vector<vector<int>>& graph, int u, int v) {
+What it does:
+
+Defines a function to add an edge between node u and node v.
+
+Why used:
+
+Makes graph construction easy and reusable.
+
+Terms:
+void
+
+Function returns nothing.
+
+vector<vector<int>>& graph
+
+This is the graph.
+
+Break it:
+
+vector<int> = list of neighbors of one node
+vector<vector<int>> = list of all nodes and their neighbors
+
+This is called an Adjacency List.
+
+&
+
+Pass by reference.
+
+Why?
+So original graph is modified directly (faster, no copy made).
+
+int u, int v
+
+Two nodes to connect.
+
+    graph[u].push_back(v);
+What it does:
+
+Adds node v to neighbor list of u.
+
+Why used:
+
+Means there is an edge:
+u → v
+
+Terms:
+graph[u] = neighbors of node u
+push_back(v) = add v at end
+    graph[v].push_back(u);
+What it does:
+
+Adds node u to neighbor list of v.
+
+Why used:
+
+Makes graph undirected.
+
+So if u connects to v, then v also connects to u.
+
+This creates:
+u ↔ v
+
+Term:
+Undirected Graph = edge works both ways
+Parallel BFS Function
+void parallelBFS(vector<vector<int>>& graph, int start) {
+What it does:
+
+Defines BFS traversal function.
+
+Why used:
+
+Performs Breadth First Search from starting node.
+
+Terms:
+BFS = explores graph level by level
+start = starting node
+    int n = graph.size();
+What it does:
+
+Stores number of nodes in graph.
+
+Why used:
+
+Needed to create visited array.
+
+Term:
+graph.size() = total nodes
+    vector<bool> visited(n, false);
+What it does:
+
+Creates visited array of size n.
+
+Why used:
+
+Tracks which nodes are already visited.
+
+Terms:
+vector<bool> = stores true/false
+false = initially all unvisited
+
+Example:
+
+visited[3] = true;
+
+means node 3 is already visited.
+
+    queue<int> q;
+What it does:
+
+Creates queue for BFS.
+
+Why used:
+
+BFS always processes nodes in FIFO order.
+
+    q.push(start);
+What it does:
+
+Adds starting node to queue.
+
+Why used:
+
+BFS begins from starting node.
+
+    visited[start] = true;
+What it does:
+
+Marks starting node as visited.
+
+Why used:
+
+Prevents revisiting same node.
+
+    cout << "BFS Traversal: ";
+What it does:
+
+Prints heading for traversal output.
+
+BFS Loop
+    while (!q.empty()) {
+What it does:
+
+Runs until queue becomes empty.
+
+Why used:
+
+As long as nodes remain to explore, BFS continues.
+
+Term:
+q.empty() = checks if queue is empty
+        int size = q.size();
+What it does:
+
+Stores number of nodes in current BFS level.
+
+Why used:
+
+BFS processes level by level.
+
+Term:
+level = nodes at same distance from source
+        vector<int> currentLevel;
+What it does:
+
+Stores all nodes of current level.
+
+Why used:
+
+Needed so their neighbors can be processed in parallel.
+
+Process Current Level
+        for (int i = 0; i < size; i++) {
+What it does:
+
+Loops through all nodes in current level.
+
+            int node = q.front();
+What it does:
+
+Gets front node from queue.
+
+Why used:
+
+Queue gives next BFS node.
+
+Term:
+front() = first element of queue
+            q.pop();
+What it does:
+
+Removes front node.
+
+Why used:
+
+After processing, remove it.
+
+            cout << node << " ";
+What it does:
+
+Prints current node.
+
+Why used:
+
+Shows BFS traversal order.
+
+            currentLevel.push_back(node);
+What it does:
+
+Stores node in current level list.
+
+Why used:
+
+Needed for parallel neighbor exploration.
+
+Parallel Neighbor Processing
+        #pragma omp parallel for
+What it does:
+
+Tells OpenMP to parallelize next loop.
+
+Why used:
+
+Multiple nodes in current level can explore neighbors simultaneously.
+
+Terms:
+#pragma = compiler directive
+omp parallel for = run loop in parallel
+        for (int i = 0; i < currentLevel.size(); i++) {
+What it does:
+
+Iterates through nodes in current BFS level.
+
+Why used:
+
+Each thread can process one node’s neighbors.
+
+            int node = currentLevel[i];
+What it does:
+
+Gets one node from current level.
+
+            for (int neighbor : graph[node]) {
+What it does:
+
+Loops through all neighbors of current node.
+
+Why used:
+
+To explore connected nodes.
+
+Term:
+graph[node] = adjacency list of node
+int neighbor : graph[node] = range-based loop
+                if (!visited[neighbor]) {
+What it does:
+
+Checks if neighbor is not visited.
+
+Why used:
+
+Avoid revisiting nodes.
+
+                    #pragma omp critical
+What it does:
+
+Makes next block execute by only one thread at a time.
+
+Why used:
+
+Multiple threads may try to update:
+
+visited
+q
+
+at same time.
+
+This prevents race conditions.
+
+Term:
+critical section = only one thread allowed inside
+                    {
+
+Start of critical block.
+
+                        if (!visited[neighbor]) {
+What it does:
+
+Checks again inside critical block.
+
+Why used:
+
+Two threads may pass outer check together.
+
+This second check ensures only one inserts.
+
+This is called double-checking.
+
+                            visited[neighbor] = true;
+What it does:
+
+Marks neighbor as visited.
+
+Why used:
+
+Prevents duplicate insertion.
+
+                            q.push(neighbor);
+What it does:
+
+Adds neighbor to BFS queue.
+
+Why used:
+
+So it will be processed in next level.
+
+                        }
+
+Ends inner if
+
+                    }
+
+Ends critical block
+
+                }
+
+Ends outer if
+
+            }
+
+Ends neighbor loop
+
+        }
+
+Ends parallel loop
+
+    }
+
+Ends BFS while loop
+
+    cout << endl;
+What it does:
+
+Moves output to next line.
+
+Main Function
+int main() {
+What it does:
+
+Program starts here.
+
+    int n = 6; // number of nodes
+What it does:
+
+Defines graph with 6 nodes (0 to 5).
+
+    vector<vector<int>> graph(n);
+What it does:
+
+Creates graph with 6 adjacency lists.
+
+Why used:
+
+Each index stores neighbors of one node.
+
+Example:
+
+graph[0] = neighbors of node 0
+    addEdge(graph, 0, 1);
+
+Adds edge between 0 and 1.
+
+    addEdge(graph, 0, 2);
+    addEdge(graph, 1, 3);
+    addEdge(graph, 1, 4);
+    addEdge(graph, 2, 5);
+
+Builds graph:
+
+      0
+     / \
+    1   2
+   / \   \
+  3   4   5
+    double start = omp_get_wtime();
+What it does:
+
+Stores start time.
+
+Why used:
+
+To measure execution time.
+
+Term:
+omp_get_wtime() = OpenMP wall-clock timer
+    parallelBFS(graph, 0);
+What it does:
+
+Runs BFS from node 0.
+
+    double end = omp_get_wtime();
+
+Stores ending time.
+
+    cout << "Time taken: " << (end - start) << " seconds\n";
+What it does:
+
+Prints total execution time.
+
+    return 0;
+What it does:
+
+Ends program successfully.
+
+Final Output
+BFS Traversal:
+0 1 2 3 4 5
+Why?
+
+BFS visits level by level:
+
+Level 0 → 0
+Level 1 → 1, 2
+Level 2 → 3, 4, 5
+Important Concepts Used
+1. Graph
+
+Collection of nodes and edges.
+
+2. Undirected Graph
+
+Edges work both ways.
+
+3. Adjacency List
+
+Stores neighbors of each node.
+
+4. BFS
+
+Visits nodes level by level.
+
+5. Queue
+
+Used in BFS (FIFO).
+
+6. OpenMP
+
+Used for parallel processing.
+
+7. Critical Section
+
+Prevents multiple threads from modifying shared data together.
+
+8. Race Condition
+
+When multiple threads try changing same data at same time.

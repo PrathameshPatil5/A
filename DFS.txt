@@ -1,0 +1,549 @@
+#include <iostream>
+#include <vector>
+#include <omp.h>
+
+using namespace std;
+
+// Add edge
+void addEdge(vector<vector<int>>& graph, int u, int v) {
+    graph[u].push_back(v);
+    graph[v].push_back(u);
+}
+
+// Parallel DFS using tasks
+void parallelDFSUtil(vector<vector<int>>& graph, int node, vector<bool>& visited) {
+
+    bool doWork = false;
+
+    #pragma omp critical
+    {
+        if (!visited[node]) {
+            visited[node] = true;
+            doWork = true;
+            cout << node << " ";
+        }
+    }
+
+    // SAFE exit (outside OpenMP block)
+    if (!doWork)
+        return;
+
+    for (int neighbor : graph[node]) {
+        if (!visited[neighbor]) {
+            #pragma omp task
+            parallelDFSUtil(graph, neighbor, visited);
+        }
+    }
+}
+
+// Driver
+void parallelDFS(vector<vector<int>>& graph, int start) {
+    vector<bool> visited(graph.size(), false);
+
+    #pragma omp parallel
+    {
+        #pragma omp single
+        parallelDFSUtil(graph, start, visited);
+    }
+}
+
+// Main
+int main() {
+    int n = 6;
+    vector<vector<int>> graph(n);
+
+    addEdge(graph, 0, 1);
+    addEdge(graph, 0, 2);
+    addEdge(graph, 1, 3);
+    addEdge(graph, 1, 4);
+    addEdge(graph, 2, 5);
+
+    double start = omp_get_wtime();
+    cout << "DFS Traversal: ";
+    parallelDFS(graph, 0);
+    double end = omp_get_wtime();
+
+    cout << "\nTime taken: " << (end - start) << " seconds\n";
+
+    return 0;
+}
+
+// Compile with: g++ -fopenmp hpc2_bubble_sort.cpp
+// Run with: ./a.out or ./a.exe
+
+/*
+Good — this is a **parallel DFS using OpenMP tasks**, which is slightly advanced. I’ll explain it **line by line + why it’s used + concepts behind it** in a clean way.
+
+---
+
+# 🔹 1. Header Files
+
+```cpp
+#include <iostream>
+#include <vector>
+#include <omp.h>
+```
+
+### ✔ Explanation:
+
+* `#include <iostream>`
+
+  * Used for input/output (`cout`, `cin`)
+* `#include <vector>`
+
+  * Used to create dynamic arrays (like adjacency list)
+* `#include <omp.h>`
+
+  * Required for **OpenMP (parallel programming API)**
+
+### 🔹 What is OpenMP?
+
+* OpenMP = API for **parallel programming in C/C++**
+* Uses compiler directives like:
+
+  ```
+  #pragma omp parallel
+  ```
+
+---
+
+# 🔹 2. Namespace
+
+```cpp
+using namespace std;
+```
+
+### ✔ Why?
+
+* So you don’t need to write `std::cout`, `std::vector` every time
+
+---
+
+# 🔹 3. Add Edge Function
+
+```cpp
+void addEdge(vector<vector<int>>& graph, int u, int v) {
+    graph[u].push_back(v);
+    graph[v].push_back(u);
+}
+```
+
+### ✔ Explanation:
+
+* `vector<vector<int>>` → **Adjacency List**
+
+  * Each index = node
+  * Stores neighbors of that node
+
+### ✔ Why `&` (reference)?
+
+* Avoid copying the graph → improves performance
+
+### ✔ Why two push_backs?
+
+* Because this is an **undirected graph**
+
+  * u → v
+  * v → u
+
+---
+
+# 🔹 4. DFS Utility Function
+
+```cpp
+void parallelDFSUtil(vector<vector<int>>& graph, int node, vector<bool>& visited)
+```
+
+### ✔ Parameters:
+
+* `graph` → adjacency list
+* `node` → current node
+* `visited` → track visited nodes
+
+---
+
+# 🔹 5. Control Flag
+
+```cpp
+bool doWork = false;
+```
+
+### ✔ Why?
+
+* Prevents **multiple threads from processing same node**
+* Only one thread should process each node
+
+---
+
+# 🔹 6. Critical Section
+
+```cpp
+#pragma omp critical
+```
+
+### 🔥 What is this?
+
+* Ensures **only ONE thread executes this block at a time**
+
+---
+
+```cpp
+{
+    if (!visited[node]) {
+        visited[node] = true;
+        doWork = true;
+        cout << node << " ";
+    }
+}
+```
+
+### ✔ Explanation:
+
+* Check if node is not visited
+* Mark as visited
+* Print node
+* Allow work (`doWork = true`)
+
+### ✔ Why inside critical?
+
+Without this:
+
+* Multiple threads may:
+
+  * visit same node
+  * print duplicate nodes
+  * corrupt `visited`
+
+---
+
+# 🔹 7. Safe Exit
+
+```cpp
+if (!doWork)
+    return;
+```
+
+### ✔ Why?
+
+* If another thread already processed this node → exit
+* Prevents duplicate DFS work
+
+---
+
+# 🔹 8. Loop through neighbors
+
+```cpp
+for (int neighbor : graph[node])
+```
+
+### ✔ Explanation:
+
+* Traverse all adjacent nodes
+
+---
+
+# 🔹 9. Check before task creation
+
+```cpp
+if (!visited[neighbor])
+```
+
+### ✔ Why?
+
+* Avoid unnecessary task creation
+
+⚠ Note:
+
+* Still **not 100% safe** (race condition possible)
+* But acceptable because final check happens in critical section
+
+---
+
+# 🔹 10. Task Creation
+
+```cpp
+#pragma omp task
+parallelDFSUtil(graph, neighbor, visited);
+```
+
+### 🔥 What is a Task?
+
+* A **unit of work** that can run in parallel
+
+### ✔ Why use task here?
+
+* DFS is recursive → perfect for task parallelism
+* Each neighbor can be explored independently
+
+---
+
+# 🔹 11. Driver Function
+
+```cpp
+void parallelDFS(vector<vector<int>>& graph, int start)
+```
+
+---
+
+```cpp
+vector<bool> visited(graph.size(), false);
+```
+
+### ✔ Why?
+
+* Initialize all nodes as unvisited
+
+---
+
+# 🔹 12. Parallel Region
+
+```cpp
+#pragma omp parallel
+```
+
+### ✔ What it does?
+
+* Creates multiple threads
+
+---
+
+```cpp
+#pragma omp single
+parallelDFSUtil(graph, start, visited);
+```
+
+### 🔥 Important:
+
+* `single` → only ONE thread starts DFS
+* Other threads:
+
+  * stay idle initially
+  * execute **tasks when created**
+
+---
+
+# 🔹 13. Main Function
+
+```cpp
+int main() {
+```
+
+---
+
+```cpp
+int n = 6;
+vector<vector<int>> graph(n);
+```
+
+### ✔ Create graph with 6 nodes
+
+---
+
+```cpp
+addEdge(graph, 0, 1);
+addEdge(graph, 0, 2);
+addEdge(graph, 1, 3);
+addEdge(graph, 1, 4);
+addEdge(graph, 2, 5);
+```
+
+### ✔ Graph structure:
+
+```
+      0
+     / \
+    1   2
+   / \   \
+  3   4   5
+```
+
+---
+
+# 🔹 14. Time Measurement
+
+```cpp
+double start = omp_get_wtime();
+```
+
+### ✔ What is this?
+
+* OpenMP function to measure time
+
+---
+
+```cpp
+cout << "DFS Traversal: ";
+parallelDFS(graph, 0);
+```
+
+### ✔ Start DFS from node 0
+
+---
+
+```cpp
+double end = omp_get_wtime();
+```
+
+---
+
+```cpp
+cout << "\nTime taken: " << (end - start) << " seconds\n";
+```
+
+### ✔ Print execution time
+
+---
+
+# 🔹 15. Return
+
+```cpp
+return 0;
+```
+
+---
+
+# 🚀 Key Concepts Used
+
+### 1. Parallel Programming
+
+* Multiple threads execute simultaneously
+
+### 2. OpenMP Directives
+
+* `parallel` → create threads
+* `single` → one thread executes block
+* `task` → create parallel work
+* `critical` → avoid race conditions
+
+---
+
+# ⚠️ Important Observations (Exam Level)
+
+### ❌ Issue:
+
+* `visited` check outside critical is unsafe
+
+### ✔ Why still works?
+
+* Final check inside `critical` ensures correctness
+
+---
+
+# 🧠 Final Understanding
+
+This code:
+
+* Uses **DFS**
+* Converts recursion into **parallel tasks**
+* Uses **critical section** to avoid duplicate visits
+* Uses **OpenMP threads** to speed up traversal
+
+---
+
+# 🔥 One-line Summary (Interview)
+
+> This is a parallel DFS implementation using OpenMP tasks, where each recursive call is executed as a task and synchronization is ensured using a critical section to prevent race conditions.
+
+---
+
+If you want, I can next:
+✅ Convert this into **sequential vs parallel comparison**
+✅ Give **viva questions + answers**
+✅ Show **dry run step-by-step (very important for exam)**
+
+Good question — this is something examiners *love* to check.
+
+👉 **Short answer:**
+`parallelDFSUtil` is **NOT inbuilt**.
+It is a **user-defined function** — *you created it*.
+
+---
+
+## 🔹 Why this name?
+
+```cpp
+void parallelDFSUtil(...)
+```
+
+* You can name it anything:
+
+  ```cpp
+  dfsHelper(...)
+  myDFS(...)
+  solve(...)
+  ```
+* The name `parallelDFSUtil` is just a **convention**
+
+---
+
+## 🔹 What does “Util” mean?
+
+* “Util” = **Utility function**
+* It usually means:
+
+  > A helper function used internally by another function
+
+---
+
+## 🔹 Why we need this function?
+
+Look at this:
+
+```cpp
+void parallelDFS(vector<vector<int>>& graph, int start)
+```
+
+This is the **main function (driver)**.
+
+But DFS needs:
+
+* recursion
+* visited array
+* current node tracking
+
+So we create a helper:
+
+```cpp
+parallelDFSUtil(graph, node, visited);
+```
+
+---
+
+## 🔹 Real-world analogy
+
+Think like this:
+
+* `parallelDFS()` → Manager (starts work)
+* `parallelDFSUtil()` → Worker (does actual DFS recursively)
+
+---
+
+## 🔹 Important Concept
+
+👉 In DFS, we almost always use:
+
+* **Driver function** (start point)
+* **Recursive helper function**
+
+---
+
+## 🔹 Why not do everything in one function?
+
+Because:
+
+* Cleaner code
+* Easier recursion handling
+* Separation of responsibility
+
+---
+
+## 🔥 Interview Answer (Perfect Line)
+
+> `parallelDFSUtil` is a user-defined helper (utility) function used to perform the recursive DFS traversal. It is not inbuilt and can be named anything.
+
+---
+
+If you want, I can next:
+✅ Show **how to write this from scratch in exam**
+✅ Show **difference between BFS helper & DFS helper**
+✅ Give **common mistakes students make in this code**

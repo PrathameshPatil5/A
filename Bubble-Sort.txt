@@ -1,0 +1,433 @@
+#include <omp.h>
+#include <algorithm>
+#include <iostream>
+#include <vector>
+#include <cstdlib>
+
+using namespace std;
+
+void sequentialBubbleSort(vector<int>& arr) {
+    int n = arr.size();
+    for (int i = 0; i < n - 1; i++)
+        for (int j = 0; j < n - i - 1; j++)
+            if (arr[j] > arr[j + 1]) swap(arr[j], arr[j + 1]);
+}
+
+void parallelBubbleSort(vector<int>& arr) {
+    int n = arr.size();
+    for (int i = 0; i < n; i++) {
+        if (i % 2 == 0) { // for i 0 2 4 6 ... even
+#pragma omp parallel for
+            for (int j = 0; j < n - 1; j += 2) {
+                if (arr[j] > arr[j + 1]) swap(arr[j], arr[j + 1]);
+            }
+        } else { // for i 1 3 5 7 ... odd
+#pragma omp parallel for
+            for (int j = 1; j < n - 1; j += 2) {
+                if (arr[j] > arr[j + 1]) swap(arr[j], arr[j + 1]);
+            }
+        }
+    }
+}
+
+int main() {
+    int N;
+    cout << "Please enter number of elements: ";
+    cin >> N;
+    if (N <= 0) {
+        cout << "Invalid input. Exiting." << endl;
+        return 1;
+    }
+    omp_set_num_threads(4);
+
+    vector<int> original(N);
+    generate(original.begin(), original.end(), rand);
+    vector<int> a1(N);
+    copy(original.begin(), original.end(), a1.begin());
+    vector<int> a2(N);
+    copy(original.begin(), original.end(), a2.begin());
+    double start, end;
+
+    start = omp_get_wtime();
+    sequentialBubbleSort(a1);
+    end = omp_get_wtime();
+    cout << "Sequential Bubble Sort: " << (end - start)*1000 << " ms\n";
+
+    a1 = original;
+    start = omp_get_wtime();
+    parallelBubbleSort(a2);
+    end = omp_get_wtime();
+    cout << "Parallel Bubble Sort:   " << (end - start)*1000 << " ms\n";
+
+    return 0;
+}
+
+// Compile with: g++ -fopenmp hpc2_bubble_sort.cpp
+// Run with: ./a.out or ./a.exe
+
+// input: 
+// 15000
+
+// 15000- number of elements
+// output: Sequential Bubble Sort: 1814.24 ms
+//         Parallel Bubble Sort:   839.567 ms
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// #include <iostream>
+// #include <vector>
+// #include <omp.h>
+// #include <chrono>
+// #include <cstdlib>
+
+// using namespace std;
+// using namespace chrono;
+
+// // ---------- Utility ----------
+// void printArray(vector<int>& arr) {
+//     for (int i = 0; i < min(20, (int)arr.size()); i++)
+//         cout << arr[i] << " ";
+//     cout << "... \n";
+// }
+
+// // ---------- Sequential Bubble Sort ----------
+// void bubbleSort(vector<int>& arr) {
+//     int n = arr.size();
+//     for (int i = 0; i < n - 1; i++) {
+//         for (int j = 0; j < n - i - 1; j++) {
+//             if (arr[j] > arr[j + 1])
+//                 swap(arr[j], arr[j + 1]);
+//         }
+//     }
+// }
+
+// // ---------- Parallel Bubble Sort ----------
+// void parallelBubbleSort(vector<int>& arr) {
+//     int n = arr.size();
+
+//     for (int i = 0; i < n; i++) {
+//         if (i % 2 == 0) {
+//             #pragma omp parallel for
+//             for (int j = 0; j < n - 1; j += 2) {
+//                 if (arr[j] > arr[j + 1])
+//                     swap(arr[j], arr[j + 1]);
+//             }
+//         } else {
+//             #pragma omp parallel for
+//             for (int j = 1; j < n - 1; j += 2) {
+//                 if (arr[j] > arr[j + 1])
+//                     swap(arr[j], arr[j + 1]);
+//             }
+//         }
+//     }
+// }
+
+// // ---------- Main ----------
+// int main() {
+//     int choice;
+//     int n = 10000;
+
+//     vector<int> original(n);
+//     for (int i = 0; i < n; i++)
+//         original[i] = rand() % 100000;
+
+//     do {
+//         cout << "\n--- BUBBLE SORT MENU ---\n";
+//         cout << "1. Sequential Bubble Sort\n";
+//         cout << "2. Parallel Bubble Sort\n";
+//         cout << "3. Exit\n";
+//         cout << "Enter choice: ";
+//         cin >> choice;
+
+//         vector<int> arr = original;
+
+//         auto start = high_resolution_clock::now();
+
+//         switch (choice) {
+//             case 1:
+//                 bubbleSort(arr);
+//                 break;
+
+//             case 2:
+//                 parallelBubbleSort(arr);
+//                 break;
+
+//             case 3:
+//                 return 0;
+
+//             default:
+//                 cout << "Invalid choice\n";
+//                 continue;
+//         }
+
+//         auto end = high_resolution_clock::now();
+//         auto duration = duration_cast<milliseconds>(end - start);
+
+//         cout << "Sorted (first 20 elements): ";
+//         printArray(arr);
+
+//         cout << "Time Taken: " << duration.count() << " ms\n";
+
+//     } while (choice != 3);
+
+//     return 0;
+// }
+
+
+
+/*
+🔹 1. Header Files
+#include <omp.h>
+OpenMP library
+Used for parallel programming in C++
+Gives functions like:
+omp_set_num_threads()
+omp_get_wtime()
+#pragma omp parallel for
+#include <algorithm>
+Provides STL functions:
+swap()
+generate()
+copy()
+#include <iostream>
+For input/output
+cin, cout
+#include <vector>
+Dynamic array in C++
+Better than normal arrays (resizable)
+#include <cstdlib>
+For rand() function (random numbers)
+using namespace std;
+Avoid writing std:: everywhere
+🔹 2. Sequential Bubble Sort
+void sequentialBubbleSort(vector<int>& arr)
+Function to sort array normally (no parallelism)
+& → pass by reference (no copying → faster)
+int n = arr.size();
+Get number of elements
+for (int i = 0; i < n - 1; i++)
+Outer loop → number of passes
+Bubble sort needs n-1 passes
+for (int j = 0; j < n - i - 1; j++)
+Inner loop → compares adjacent elements
+n-i-1 → last elements already sorted
+if (arr[j] > arr[j + 1]) swap(arr[j], arr[j + 1]);
+If left > right → swap
+This pushes largest element to the end
+🔹 3. Parallel Bubble Sort (Important)
+void parallelBubbleSort(vector<int>& arr)
+int n = arr.size();
+for (int i = 0; i < n; i++)
+Total passes = n
+🔸 Key Idea: Odd-Even Sort
+
+Parallel bubble sort is actually Odd-Even Transposition Sort
+
+🔹 Even Phase
+if (i % 2 == 0)
+Even iteration (0,2,4,...)
+Compare:
+(0,1), (2,3), (4,5)...
+#pragma omp parallel for
+OpenMP directive
+Splits loop across multiple threads
+
+👉 Why?
+
+Each comparison is independent
+So can run in parallel
+for (int j = 0; j < n - 1; j += 2)
+Step = 2
+Compare pairs:
+index 0 & 1
+index 2 & 3
+if (arr[j] > arr[j + 1]) swap(arr[j], arr[j + 1]);
+Swap if needed
+🔹 Odd Phase
+else
+Odd iteration (1,3,5,...)
+#pragma omp parallel for
+for (int j = 1; j < n - 1; j += 2)
+Compare:
+(1,2), (3,4), (5,6)
+
+👉 Why odd-even split?
+Because:
+
+Prevents race condition
+No two threads access same element at same time
+🔹 4. Main Function
+int main()
+int N;
+cout << "Please enter number of elements: ";
+cin >> N;
+User input
+if (N <= 0)
+Validation
+omp_set_num_threads(4);
+Set number of threads = 4
+
+👉 Why?
+
+Controls parallelism
+Matches CPU cores (usually)
+🔹 5. Create Data
+vector<int> original(N);
+Create array
+generate(original.begin(), original.end(), rand);
+Fill with random numbers
+
+👉 generate():
+
+Calls rand() for each element
+🔹 6. Copy Arrays
+vector<int> a1(N);
+copy(original.begin(), original.end(), a1.begin());
+vector<int> a2(N);
+copy(original.begin(), original.end(), a2.begin());
+
+👉 Why?
+
+Same input for both algorithms
+Fair comparison
+🔹 7. Time Measurement
+double start, end;
+start = omp_get_wtime();
+Start time
+sequentialBubbleSort(a1);
+end = omp_get_wtime();
+cout << "Sequential Bubble Sort: " << (end - start)*1000 << " ms\n";
+Convert seconds → milliseconds
+🔹 8. Reset Data
+a1 = original;
+Restore unsorted data
+start = omp_get_wtime();
+parallelBubbleSort(a2);
+end = omp_get_wtime();
+cout << "Parallel Bubble Sort:   " << (end - start)*1000 << " ms\n";
+🔹 9. Return
+return 0;
+Program ends
+🔥 Key Concepts You MUST Say in Viva
+1. What is OpenMP?
+API for parallel programming in C/C++
+Uses compiler directives (#pragma)
+2. Why normal Bubble Sort can't be parallelized directly?
+Dependency between adjacent swaps
+3. Why Odd-Even Sort works?
+Divides comparisons into independent sets
+Avoids data conflicts
+4. What is #pragma omp parallel for?
+Splits loop iterations among threads
+5. What is Race Condition?
+Multiple threads modifying same data → wrong results
+⚠️ Important Observation (Exam Trick)
+
+Parallel Bubble Sort:
+
+Still O(n²) time complexity
+Sometimes slower than sequential due to overhead
+
+👉 You should say:
+
+"Parallelism improves performance only for large data and efficient algorithms like Merge Sort, not Bubble Sort."
+
+🔹 Why input like 15000 is used?
+
+Short answer:
+👉 To properly measure performance difference between sequential and parallel code.
+
+🔹 1. Small input → useless comparison
+
+If you give:
+
+N = 10
+N = 50
+
+Then:
+
+Both sequential and parallel will finish almost instantly
+Time difference ≈ 0 ms
+
+👉 You won’t see any benefit of parallelism
+
+🔹 2. Large input → shows real behavior
+
+If you give:
+
+N = 15000
+
+Then:
+
+Bubble sort does a LOT of work
+Because Bubble Sort Complexity:
+O(n
+2
+)
+
+So operations ≈
+
+15000
+2
+=225,000,000 comparisons
+
+👉 Now time difference becomes visible
+
+🔹 3. Parallel overhead vs benefit
+
+Parallel code has extra cost:
+
+Creating threads
+Managing threads
+Synchronization
+
+👉 For small input:
+
+Overhead > benefit ❌
+
+👉 For large input (like 15000):
+
+Benefit > overhead ✅
+🔹 4. Why specifically around 15000?
+
+It’s not fixed, but chosen because:
+
+Big enough to show difference
+Not too big to crash or hang system
+Works well on normal laptops
+🔹 5. Important Reality (Very Important for Viva)
+
+Even with 15000:
+
+👉 Parallel Bubble Sort is NOT very efficient
+
+Because:
+
+Bubble sort is inherently slow
+Parallelism doesn't help much here
+🔥 What you should say in exam
+
+If examiner asks:
+
+👉 "Why large input like 15000?"
+
+Answer:
+
+"Because Bubble Sort has O(n²) complexity, small inputs do not show time difference. Large inputs like 15000 help observe the performance difference between sequential and parallel execution."
